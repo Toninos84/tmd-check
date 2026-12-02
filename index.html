@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#c8371e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>TMD check</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f2ee;--panel:#fff;--ink:#121110;--muted:#5f5a53;--rule:#d8d3cb;--m1:#c8371e;--m2:#1f5fae;--ok:#2c7a46;--warn:#a86a12;--bad:#c8371e}
+@media(prefers-color-scheme:dark){:root{--bg:#141312;--panel:#1f1d1b;--ink:#f1ede7;--muted:#a9a196;--rule:#38332e;--m1:#ef6d52;--m2:#6fa8ee;--ok:#73c48d;--warn:#e0b04f;--bad:#ef6d52}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0 auto;max-width:720px;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 48px max(14px,env(safe-area-inset-left))}
+h1{font-size:24px;margin:4px 0 2px;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:14px;margin:0}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:12px;margin-top:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+label.l,.l{font-size:13px;color:var(--muted);display:block;margin:8px 0 4px}
+input,select{font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+.seg{display:flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.seg button{flex:1;font:inherit;font-size:15px;padding:8px 4px;border:0;background:transparent;color:var(--ink);min-height:44px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
+#go{width:100%;font:inherit;font-size:22px;font-weight:700;padding:16px;border:0;border-radius:12px;background:var(--m1);color:#fff;margin-top:12px;min-height:64px}
+#go.rec{background:var(--ink);color:var(--bg)}
+.btn{font:inherit;font-size:15px;padding:9px 14px;border:1px solid var(--rule);border-radius:8px;background:var(--panel);color:var(--ink);min-height:44px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;text-align:center}
+.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+canvas{width:100%;display:block}
+#trace{height:110px;margin-top:8px}#spec{height:230px;margin-top:8px}
+.verdict{font-size:20px;font-weight:700;margin:0;line-height:1.25}
+.v-ok{color:var(--ok)}.v-go{color:var(--m1)}.v-info{color:var(--ink)}
+.msg{font-size:15px;margin:4px 0 0}
+.info{font-size:13px;color:var(--muted);margin:8px 0 0}
+.chip{display:inline-block;padding:1px 8px;border-radius:10px;font-weight:700;color:#fff}
+.err{border-color:var(--bad);color:var(--bad);font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:5px 6px;border-bottom:1px solid var(--rule);text-align:left;white-space:nowrap}
+th{color:var(--muted);font-weight:500}
+.scroll{overflow-x:auto;margin-top:6px}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+ol{padding-left:20px;margin:8px 0 0}li{margin:4px 0}
+a{color:var(--m2)}
+</style>
+</head>
+<body>
+<h1>TMD check</h1>
+<p class="sub">Phone accelerometer, vertical axis. Tape the phone flat on the deck, screen up.</p>
+<div id="err" class="card err" hidden></div>
+
+<div class="card">
+  <label class="l" for="lbl">Test label</label>
+  <input id="lbl" type="text" placeholder="e.g. MP-1 heel drops, active">
+  <div class="grid2">
+    <div><span class="l">Mode</span><div class="seg" id="modeSeg"><button data-v="1" aria-pressed="true">Mode 1</button><button data-v="2" aria-pressed="false">Mode 2</button></div></div>
+    <div><span class="l">Damper</span><div class="seg" id="stateSeg"><button data-v="active" aria-pressed="true">Active</button><button data-v="locked" aria-pressed="false">Locked</button></div></div>
+  </div>
+  <div class="grid2">
+    <div><label class="l" for="f1">Mode 1 bridge f, Hz</label><input id="f1" type="number" step="0.01" inputmode="decimal" value="2.25"></div>
+    <div><label class="l" for="f2">Mode 2 bridge f, Hz</label><input id="f2" type="number" step="0.01" inputmode="decimal" value="4.63"></div>
+  </div>
+  <div class="grid2">
+    <div><label class="l" for="dur">Duration</label><select id="dur"><option value="0">Manual stop</option><option value="60">60 s</option><option value="120">120 s</option><option value="180" selected>180 s</option><option value="300">300 s</option></select></div>
+    <div><label class="l" for="delay">Start delay</label><select id="delay"><option value="0">None</option><option value="5" selected>5 s</option><option value="10">10 s</option></select></div>
+  </div>
+</div>
+
+<button id="go">Start</button>
+
+<div class="card">
+  <div class="stats">
+    <div><b id="sT">–</b><span>seconds</span></div>
+    <div><b id="sFs">–</b><span>samples/s</span></div>
+    <div><b id="sPk">–</b><span>peak, 20 s</span></div>
+    <div><b id="sRms">–</b><span>rms, 20 s</span></div>
+  </div>
+  <canvas id="trace"></canvas>
+</div>
+
+<div class="card" id="res" hidden>
+  <p class="verdict" id="verdict"></p>
+  <p class="msg" id="vmsg"></p>
+  <canvas id="spec"></canvas>
+  <div class="grid2" style="margin-top:8px">
+    <div><span class="l">Analysis</span><div class="seg" id="segSeg"><button data-v="drops" aria-pressed="true">Heel drops</button><button data-v="60" aria-pressed="false">Continuous</button></div></div>
+    <div><span class="l">View</span><div class="seg" id="viewSeg"><button data-v="band" aria-pressed="true">Zoom</button><button data-v="full" aria-pressed="false">0–10 Hz</button></div></div>
+  </div>
+  <p class="info" id="rinfo"></p>
+  <div class="row" style="margin-top:10px"><button class="btn" id="save">Save to log</button><button class="btn" id="raw">Download raw CSV</button></div>
+</div>
+
+<div class="card">
+  <b>Metronome</b>
+  <div class="row" style="margin-top:8px">
+    <input id="bpm" type="number" inputmode="numeric" value="135" style="width:84px" aria-label="Beats per minute">
+    <button class="btn" data-bpm="107">107</button><button class="btn" data-bpm="135">135</button><button class="btn" data-bpm="160">160</button>
+    <button class="btn" id="met" style="margin-left:auto">Start</button>
+  </div>
+</div>
+
+<div class="card">
+  <div class="row" style="justify-content:space-between"><b>Log</b><span class="row"><button class="btn" id="exp">Export CSV</button><button class="btn" id="clr">Clear</button></span></div>
+  <div class="scroll"><table><thead><tr><th>Time</th><th>Label</th><th>Damper</th><th>Peaks, Hz</th><th>Ratio</th><th>Peak m/s²</th><th>Verdict</th></tr></thead><tbody id="logb"></tbody></table></div>
+</div>
+
+<details class="card"><summary>How to use</summary>
+<ol>
+  <li>Tape the phone flat on the deck beside the recess, screen up (gaffer tape, or a sandbag on top). Not on the damper.</li>
+  <li>Set the phone's screen timeout to the maximum and keep this page in front. Recording stops if the screen locks.</li>
+  <li>Choose the mode (mode 1 at MP-1, mode 2 at MP-2) and whether the damper is active or locked. Tap Start and step back; a high beep marks the start.</li>
+  <li>Heel drops: 15–20 at random moments over 3 minutes, near the phone without touching it.</li>
+  <li>Read the verdict. Ratio = upper hump ÷ lower hump. From 0.9 to 1.45: keep. Above 1.45: tuned too low, step right in the table (remove 2 weights). Below 0.9: tuned too high, step left.</li>
+  <li>Save each test to the log and export it at the end. Peak accelerations are filtered 0.3–15 Hz.</li>
+</ol>
+<p class="info">Phone sensors are noisier than a measurement sensor (about 0.01–0.02 m/s²) and sample at about 60 Hz. Good for heel drops, jumping and walking tests; too weak for ambient-only records. <a href="#demo=0">Show a simulated example</a> (design tuning), <a href="#demo=-0.04">tuned low</a>, <a href="#demo=0.08">tuned high</a>, <a href="#demo=locked">locked</a>.</p>
+</details>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const S={mode:'1',state:'active',seg:'drops',view:'band',rec:false,counting:false,ts:[],zs:[],t0:0,res:null,timer:null,cd:null,wake:null,ac:null,listening:false,hidden:false};
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const showErr=t=>{const e=$('err');e.textContent=t;e.hidden=!t};
+
+function setSeg(id,v){[...$(id).children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===String(v))))}
+function segInit(id,key,cb){$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[key]=key==='seg'&&b.dataset.v!=='drops'?+b.dataset.v:b.dataset.v;setSeg(id,b.dataset.v);cb()})}
+segInit('modeSeg','mode',()=>S.res&&analyse());
+segInit('stateSeg','state',()=>S.res&&analyse());
+segInit('segSeg','seg',()=>S.res&&analyse());
+segInit('viewSeg','view',()=>S.res&&drawSpec());
+['f1','f2'].forEach(id=>$(id).addEventListener('change',()=>S.res&&analyse()));
+
+/* audio: beeps and metronome */
+function audio(){if(!S.ac){const C=window.AudioContext||window.webkitAudioContext;if(C)S.ac=new C()}if(S.ac&&S.ac.state==='suspended')S.ac.resume();return S.ac}
+function tone(f,d,at,vol){const a=S.ac;if(!a)return;const o=a.createOscillator(),g=a.createGain();o.frequency.value=f;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(0.0001,at);g.gain.exponentialRampToValueAtTime(vol||0.5,at+0.004);g.gain.exponentialRampToValueAtTime(0.0001,at+d);o.start(at);o.stop(at+d+0.02)}
+const beep=(f,d)=>S.ac&&tone(f,d,S.ac.currentTime+0.01);
+
+/* sensor */
+function onMotion(e){const g=e.accelerationIncludingGravity;if(!S.rec||!g||g.z==null)return;let t=e.timeStamp;if(!(t>0)||t>1e12)t=performance.now();S.ts.push(t);S.zs.push(g.z)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&S.rec)S.hidden=true});
+
+$('go').onclick=async()=>{
+  if(S.rec||S.counting){stop();return}
+  audio();showErr('');
+  let perm='granted';
+  if(typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function'){try{perm=await DeviceMotionEvent.requestPermission()}catch(err){perm='denied'}}
+  if(perm!=='granted'){showErr('Motion access was refused. On iPhone allow Motion & Orientation access for this site, then reload.');return}
+  if(typeof DeviceMotionEvent==='undefined'){showErr('This browser has no motion sensor access. Use Safari on iPhone or Chrome on Android.');return}
+  if(!S.listening){window.addEventListener('devicemotion',onMotion);S.listening=true}
+  try{S.wake=navigator.wakeLock?await navigator.wakeLock.request('screen'):null}catch(err){S.wake=null}
+  countdown(+$('delay').value);
+};
+function countdown(n){
+  S.counting=true;$('go').textContent='Cancel';$('go').classList.add('rec');let k=n;
+  const tick=()=>{if(!S.counting)return;if(k<=0){beep(1320,0.3);begin();return}$('sT').textContent='−'+k;beep(880,0.08);k--;S.cd=setTimeout(tick,1000)};tick();
+}
+function begin(){
+  S.counting=false;S.rec=true;S.hidden=false;S.ts=[];S.zs=[];S.t0=performance.now();S.res=null;$('res').hidden=true;$('go').textContent='Stop';
+  const dur=+$('dur').value;
+  S.timer=setInterval(()=>{const el=(performance.now()-S.t0)/1000;$('sT').textContent=el.toFixed(0);live();
+    if(S.zs.length<3&&el>3)showErr('No sensor data. The page must be opened over https on a phone, with motion access allowed and the screen on.');
+    if(dur&&el>=dur)stop()},250);
+}
+function stop(){
+  clearTimeout(S.cd);clearInterval(S.timer);const was=S.rec;S.rec=false;S.counting=false;
+  $('go').textContent='Start';$('go').classList.remove('rec');
+  try{S.wake&&S.wake.release()}catch(err){}S.wake=null;
+  if(!was)return;beep(660,0.35);
+  if(S.zs.length<300)showErr('Record too short to analyse (needs at least about 10 s).');else analyse();
+}
+function live(){
+  const n=S.zs.length;if(n<10)return;const T=(S.ts[n-1]-S.ts[0])/1000,fs=(n-1)/T;$('sFs').textContent=fs.toFixed(0);
+  const w=S.zs.slice(Math.max(0,n-Math.round(20*fs)));const m=w.reduce((a,b)=>a+b,0)/w.length;let pk=0,ss=0;
+  for(const v of w){const d=v-m;pk=Math.max(pk,Math.abs(d));ss+=d*d}
+  $('sPk').textContent=pk.toFixed(2);$('sRms').textContent=Math.sqrt(ss/w.length).toFixed(3);drawTrace(w.map(v=>v-m));
+}
+
+/* drawing helpers */
+function cv(id){const c=$(id),r=c.getBoundingClientRect(),d=window.devicePixelRatio||1;c.width=Math.round(r.width*d);c.height=Math.round(r.height*d);const x=c.getContext('2d');x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,r.width,r.height);return{x,W:r.width,H:r.height}}
+function drawTrace(a){
+  const{x,W,H}=cv('trace');let m=0.05;for(const v of a)m=Math.max(m,Math.abs(v));
+  x.strokeStyle=css('--rule');x.beginPath();x.moveTo(0,H/2);x.lineTo(W,H/2);x.stroke();
+  x.strokeStyle=S.mode==='1'?css('--m1'):css('--m2');x.lineWidth=1.2;x.beginPath();
+  a.forEach((v,i)=>{const px=i/(a.length-1)*W,py=H/2-v/m*(H/2-6);i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke();
+  x.fillStyle=css('--muted');x.font='12px system-ui,sans-serif';x.fillText('±'+m.toFixed(2)+' m/s², last 20 s',6,14);
+}
+
+/* signal processing */
+function resample(ts,zs){
+  const n=ts.length,T=(ts[n-1]-ts[0])/1000,fs=Math.min(200,Math.max(20,Math.round((n-1)/T))),N=Math.floor(T*fs),y=new Float64Array(N);let j=0,gap=0;
+  for(let i=1;i<n;i++)gap=Math.max(gap,ts[i]-ts[i-1]);
+  for(let k=0;k<N;k++){const t=ts[0]+k*1000/fs;while(j<n-2&&ts[j+1]<t)j++;const u=(t-ts[j])/((ts[j+1]-ts[j])||1);y[k]=zs[j]+(zs[j+1]-zs[j])*Math.max(0,Math.min(1,u))}
+  return{y,fs,T,gap:gap/1000};
+}
+function biquad(x,b,a){const y=new Float64Array(x.length);let x1=0,x2=0,y1=0,y2=0;for(let i=0;i<x.length;i++){const v=b[0]*x[i]+b[1]*x1+b[2]*x2-a[1]*y1-a[2]*y2;x2=x1;x1=x[i];y2=y1;y1=v;y[i]=v}return y}
+function butter(type,fc,fs){const w=2*Math.PI*fc/fs,c=Math.cos(w),al=Math.sin(w)*Math.SQRT1_2,a0=1+al;const b=type==='hp'?[(1+c)/2,-(1+c),(1+c)/2]:[(1-c)/2,1-c,(1-c)/2];return[b.map(v=>v/a0),[1,-2*c/a0,(1-al)/a0]]}
+function fft(re,im){
+  const n=re.length;
+  for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
+  for(let len=2;len<=n;len<<=1){const ang=-2*Math.PI/len,wr=Math.cos(ang),wi=Math.sin(ang),h=len>>1;
+    for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let k=0;k<h;k++){const a=i+k,b=a+h,tr=re[b]*cr-im[b]*ci,ti=re[b]*ci+im[b]*cr;re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}
+}
+function welch(x,fs,Tseg){
+  const L=Math.min(x.length,Math.round(Tseg*fs));let nfft=1;while(nfft<L)nfft<<=1;nfft*=4;
+  const step=Math.max(1,Math.floor(L/2)),w=new Float64Array(L);let ws=0;for(let i=0;i<L;i++){w[i]=0.5-0.5*Math.cos(2*Math.PI*i/(L-1));ws+=w[i]}
+  const P=new Float64Array(nfft/2+1);let cnt=0;
+  for(let s=0;s+L<=x.length;s+=step){const re=new Float64Array(nfft),im=new Float64Array(nfft);let m=0;for(let i=0;i<L;i++)m+=x[s+i];m/=L;
+    for(let i=0;i<L;i++)re[i]=(x[s+i]-m)*w[i];fft(re,im);for(let k=0;k<P.length;k++)P[k]+=re[k]*re[k]+im[k]*im[k];cnt++}
+  const amp=new Float64Array(P.length);for(let k=0;k<P.length;k++)amp[k]=2*Math.sqrt(P[k]/cnt)/ws;
+  return{amp,df:fs/nfft,res:fs/L,Lsec:L/fs,cnt,method:'welch'};
+}
+/* one window per heel drop (single clean impulse response each), power spectra averaged */
+function impulseAvg(x,fs){
+  const n=x.length,abs=Float64Array.from(x,Math.abs),srt=Float64Array.from(abs).sort(),sig=srt[Math.floor(n/2)]/0.674;
+  let mx=0;for(let i=Math.round(3*fs);i<n;i++)mx=Math.max(mx,abs[i]);
+  const thr=Math.max(4*sig,0.2*mx),pre=Math.round(0.3*fs),look=Math.round(0.5*fs),gapMin=Math.round(4*fs),win=Math.round(10*fs),starts=[];
+  let i=Math.round(3*fs);
+  while(i<n){if(abs[i]>thr){let back=0;for(let j=Math.max(0,i-look);j<i-Math.round(0.1*fs);j++)back=Math.max(back,abs[j]);if(abs[i]>2*back){starts.push(i-pre);i+=gapMin;continue}}i++}
+  let nfft=1;while(nfft<win)nfft<<=1;nfft*=8;
+  const P=new Float64Array(nfft/2+1),tl=Math.round(fs);let cnt=0;
+  starts.forEach((s,q)=>{const e=Math.min(n,s+win,q+1<starts.length?starts[q+1]:n),L=e-s;if(L<4*fs)return;
+    const re=new Float64Array(nfft),im=new Float64Array(nfft);
+    for(let k=0;k<L;k++){const w=k>L-tl?0.5+0.5*Math.cos(Math.PI*(k-(L-tl))/tl):1;re[k]=x[s+k]*w}
+    fft(re,im);for(let k=0;k<P.length;k++)P[k]+=re[k]*re[k]+im[k]*im[k];cnt++});
+  if(cnt<3)return null;
+  const amp=new Float64Array(P.length);for(let k=0;k<P.length;k++)amp[k]=Math.sqrt(P[k]/cnt)/fs;
+  return{amp,df:fs/nfft,res:fs/win,Lsec:win/fs,cnt,method:'drops'};
+}
+function findPeaks(sp,lo,hi,f0){
+  const{amp,df}=sp,k0=Math.max(2,Math.floor(lo/df)),k1=Math.min(amp.length-3,Math.ceil(hi/df)),m=Math.max(1,Math.round(0.015*f0/df)),s=new Float64Array(amp.length);
+  for(let k=k0-m;k<=k1+m;k++){if(k<0||k>=amp.length)continue;let a=0,c=0;for(let j=-m;j<=m;j++){const q=k+j;if(q>=0&&q<amp.length){a+=amp[q];c++}}s[k]=a/c}
+  let mx=0;for(let k=k0;k<=k1;k++)mx=Math.max(mx,s[k]);
+  const cand=[];
+  for(let k=k0+1;k<k1;k++){let top=s[k]>=0.3*mx;for(let j=1;j<=m&&top;j++){if((k-j>=k0&&s[k-j]>s[k])||(k+j<=k1&&s[k+j]>=s[k]))top=false}if(top)cand.push({k,f:k*df,a:s[k]})}
+  cand.sort((p,q)=>q.a-p.a);const out=[];
+  for(const p of cand){if(out.every(o=>Math.abs(o.f-p.f)>0.12*f0))out.push(p);if(out.length===2)break}
+  out.sort((p,q)=>p.f-q.f);
+  out.forEach(p=>{let kb=p.k;for(let j=-m;j<=m;j++){const q=p.k+j;if(q>0&&q<amp.length-1&&amp[q]>amp[kb])kb=q}
+    const y0=amp[kb-1],y1=amp[kb],y2=amp[kb+1],den=y0-2*y1+y2,d=den?0.5*(y0-y2)/den:0;p.f=(kb+Math.max(-1,Math.min(1,d)))*df});
+  return{peaks:out,s};
+}
+function verdict(pk,f0,state){
+  if(!pk.length)return{c:'info',t:'No clear peak in the band',m:'Check the mode and bridge frequency, or record more heel drops.'};
+  if(state==='locked'){const p=pk.reduce((a,b)=>b.a>a.a?b:a);return{c:'info',t:'Bridge peak '+p.f.toFixed(3)+' Hz',m:'Damper locked. Tuning table input ≈ 1.02 × '+p.f.toFixed(3)+' = '+(1.02*p.f).toFixed(2)+' Hz.'}}
+  if(pk.length===1){const r=pk[0].f/f0;
+    if(Math.abs(r-1)<0.03)return{c:'go',t:'One peak at the bridge frequency',m:'The damper does not seem to work. Check it is unlocked and moves freely, and that the bridge frequency entered is right.'};
+    return r>1?{c:'go',t:'One hump above f: tuned too low',m:'Step right in the table (remove 2 trim weights), then measure again.'}:{c:'go',t:'One hump below f: tuned too high',m:'Step left in the table, then measure again.'}}
+  const r=pk[1].a/pk[0].a;
+  if(r>1.45)return{c:'go',r,t:'Ratio '+r.toFixed(2)+': tuned too low',m:'Upper hump clearly higher. Step right in the table (remove 2 trim weights), then measure again.'};
+  if(r<0.9)return{c:'go',r,t:'Ratio '+r.toFixed(2)+': tuned too high',m:'Lower hump clearly higher. Step left in the table, then measure again.'};
+  return{c:'ok',r,t:'Ratio '+r.toFixed(2)+': keep the setting',m:'Upper ÷ lower hump between 0.9 and 1.45 is the design range.'};
+}
+function analyse(){
+  const{y,fs,T,gap}=resample(S.ts,S.zs);let mean=0;for(const v of y)mean+=v;mean/=y.length;
+  let x=biquad(y.map(v=>v-mean),...butter('hp',0.3,fs));if(fs>32)x=biquad(x,...butter('lp',15,fs));
+  let peak=0,ss=0,cnt=0;for(let i=Math.round(3*fs);i<x.length;i++){peak=Math.max(peak,Math.abs(x[i]));ss+=x[i]*x[i];cnt++}
+  const f0=+(S.mode==='1'?$('f1').value:$('f2').value)||(S.mode==='1'?2.25:4.63);
+  const notes=[];
+  let sp=S.seg==='drops'?impulseAvg(x,fs):null;
+  if(S.seg==='drops'&&!sp)notes.push('Fewer than 3 separate heel drops found (they need about 5–10 s between them), so the continuous analysis was used.');
+  if(!sp)sp=welch(x,fs,60);
+  const lo=0.75*f0,hi=1.35*f0,pf=findPeaks(sp,lo,hi,f0),v=verdict(pf.peaks,f0,S.state);
+  S.res={fs,T,gap,sp,f0,lo,hi,pf,v,peak,rms:Math.sqrt(ss/Math.max(1,cnt)),time:new Date(),state:S.state,mode:S.mode,label:$('lbl').value.trim()||'(no label)'};
+  $('res').hidden=false;$('verdict').textContent=v.t;$('verdict').className='verdict v-'+v.c;$('vmsg').textContent=v.m;
+  const col=S.res.peak>1?css('--bad'):S.res.peak>0.5?css('--warn'):css('--ok');
+  if(sp.method==='welch'&&sp.res>0.021)notes.push('Resolution '+sp.res.toFixed(3)+' Hz is coarse: record longer or use 60 s segments.');
+  if(gap>0.5||S.hidden)notes.push('The record has gaps (screen locked or page in background). Repeat the test.');
+  $('rinfo').innerHTML='';
+  const p1=document.createElement('span');p1.textContent='Peak ';const ch=document.createElement('span');ch.className='chip';ch.style.background=col;ch.textContent=S.res.peak.toFixed(2)+' m/s²';
+  const p2=document.createElement('span');p2.textContent=' rms '+S.res.rms.toFixed(3)+' m/s². Humps: '+(pf.peaks.map(p=>p.f.toFixed(3)+' Hz').join(', ')||'none')+'. Record '+T.toFixed(0)+' s at '+fs+' samples/s, '+(sp.method==='drops'?sp.cnt+' heel drops averaged. ':sp.cnt+' × '+sp.Lsec.toFixed(0)+' s segments, resolution '+sp.res.toFixed(3)+' Hz. ')+notes.join(' ');
+  $('rinfo').append(p1,ch,p2);
+  drawSpec();
+}
+function niceStep(r){for(const s of[0.05,0.1,0.2,0.25,0.5,1,2])if(r/s<=8)return s;return 5}
+function drawSpec(){
+  const R=S.res;if(!R)return;const{x,W,H}=cv('spec'),{amp,df}=R.sp,full=S.view==='full';
+  const a0=full?0:0.65*R.f0,a1=full?Math.min(10,R.fs/2):1.45*R.f0,k0=Math.max(1,Math.floor(a0/df)),k1=Math.min(amp.length-1,Math.ceil(a1/df));
+  let ym=1e-9;for(let k=Math.max(k0,Math.round(0.5/df));k<=k1;k++)ym=Math.max(ym,amp[k]);ym*=1.15;
+  const pl=8,pr=8,pt=10,pb=24,X=f=>pl+(f-a0)/(a1-a0)*(W-pl-pr),Y=v=>H-pb-Math.min(v,ym)/ym*(H-pb-pt);
+  const c=R.mode==='1'?css('--m1'):css('--m2');
+  x.fillStyle=css('--rule');x.globalAlpha=0.35;x.fillRect(X(Math.max(a0,R.lo)),pt,X(Math.min(a1,R.hi))-X(Math.max(a0,R.lo)),H-pb-pt);x.globalAlpha=1;
+  x.strokeStyle=css('--muted');x.lineWidth=1;x.beginPath();x.moveTo(pl,H-pb+0.5);x.lineTo(W-pr,H-pb+0.5);x.stroke();
+  const st=niceStep(a1-a0);x.fillStyle=css('--muted');x.font='12px system-ui,sans-serif';x.textAlign='center';
+  for(let f=Math.ceil(a0/st)*st;f<=a1+1e-9;f+=st){const px=X(f);x.beginPath();x.moveTo(px,H-pb);x.lineTo(px,H-pb+4);x.stroke();x.fillText(+f.toFixed(2)+'',px,H-6)}
+  x.setLineDash([4,4]);x.beginPath();x.moveTo(X(R.f0),pt);x.lineTo(X(R.f0),H-pb);x.stroke();x.setLineDash([]);
+  x.textAlign='left';x.fillText('f '+R.f0.toFixed(2)+' Hz',Math.min(X(R.f0)+4,W-70),H-pb-6);
+  x.strokeStyle=c;x.lineWidth=2;x.beginPath();for(let k=k0;k<=k1;k++){const px=X(k*df),py=Y(amp[k]);k===k0?x.moveTo(px,py):x.lineTo(px,py)}x.stroke();
+  x.fillStyle=c;x.textAlign='center';x.font='600 12px system-ui,sans-serif';
+  R.pf.peaks.forEach(p=>{if(p.f<a0||p.f>a1)return;const py=Y(R.pf.s[p.k]);x.beginPath();x.arc(X(p.f),py,4,0,7);x.fill();x.fillText(p.f.toFixed(2),X(p.f),Math.max(pt+10,py-8))});
+}
+
+/* log */
+const KEY='tmdcheck.log.v1';
+const loadLog=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(err){return[]}};
+const saveLog=l=>{try{localStorage.setItem(KEY,JSON.stringify(l))}catch(err){}};
+function renderLog(){
+  const b=$('logb');b.innerHTML='';
+  loadLog().slice().reverse().forEach(e=>{const tr=document.createElement('tr');
+    [new Date(e.time).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),e.label,e.state,e.peaks,e.ratio,e.peak,e.verdict].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td)});b.append(tr)});
+  if(!b.children.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=7;td.textContent='No saved tests yet.';td.style.color=css('--muted');tr.append(td);b.append(tr)}
+}
+$('save').onclick=()=>{const r=S.res;if(!r)return;const l=loadLog();
+  l.push({time:r.time.toISOString(),label:r.label,mode:'Mode '+r.mode,state:r.state,f0:r.f0,dur_s:Math.round(r.T),fs:r.fs,peaks:r.pf.peaks.map(p=>p.f.toFixed(3)).join(' / '),ratio:r.v.r?r.v.r.toFixed(2):'',peak:r.peak.toFixed(2),rms:r.rms.toFixed(3),verdict:r.v.t});
+  saveLog(l);renderLog();$('save').textContent='Saved';setTimeout(()=>{$('save').textContent='Save to log'},1500)};
+function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
+const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+$('exp').onclick=()=>{const keys=['time','label','mode','state','f0','dur_s','fs','peaks','ratio','peak','rms','verdict'];download('tmd-log.csv',[keys.join(',')].concat(loadLog().map(e=>keys.map(k=>q(e[k])).join(','))).join('\n'))};
+$('raw').onclick=()=>{if(!S.ts.length)return;const t0=S.ts[0];download('tmd-raw-'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+'.csv','t_s,az_m_s2\n'+S.ts.map((t,i)=>((t-t0)/1000).toFixed(4)+','+S.zs[i].toFixed(5)).join('\n'))};
+let clrArm=null;
+$('clr').onclick=()=>{if(clrArm){clearTimeout(clrArm);clrArm=null;saveLog([]);renderLog();$('clr').textContent='Clear';return}$('clr').textContent='Tap again to clear';clrArm=setTimeout(()=>{clrArm=null;$('clr').textContent='Clear'},3000)};
+
+/* metronome */
+let met=null;
+document.querySelectorAll('[data-bpm]').forEach(b=>b.onclick=()=>{$('bpm').value=b.dataset.bpm});
+$('met').onclick=()=>{
+  if(met){clearInterval(met);met=null;$('met').textContent='Start';return}
+  const a=audio();if(!a)return;let next=a.currentTime+0.1;
+  met=setInterval(()=>{const iv=60/Math.max(30,Math.min(300,+$('bpm').value||135));while(next<a.currentTime+0.15){tone(1500,0.05,next,0.6);next+=iv}},25);
+  $('met').textContent='Stop';
+};
+
+/* simulated example: 2-mass model of mode 1 under random heel drops */
+function demo(arg){
+  const locked=arg==='locked',d=locked?0:(+arg||0),f0=2.25,M=27700,mu=0.05,m=mu*M,zs=0.044,zt=Math.sqrt(3*mu/(8*(1+mu)**3));
+  const k=M*(2*Math.PI*f0)**2,c=2*zs*Math.sqrt(k*M),ft=f0/(1+mu)*(1+d),kt=m*(2*Math.PI*ft)**2,ct=2*zt*Math.sqrt(kt*m);
+  let x1=0,v1=0,x2=0,v2=0,t=0,seed=7,nextImp=2,nextS=0,tp=-1,Fp=0;const rnd=()=>(seed=seed*16807%2147483647)/2147483647,dt=0.001,tau=0.06,ts=[],zz=[];
+  while(t<180){
+    if(t>=nextImp){tp=t;Fp=Math.PI*120*(0.7+0.6*rnd())/(2*tau);nextImp=t+4+rnd()*8}
+    const F=tp>=0&&t-tp<tau?Fp*Math.sin(Math.PI*(t-tp)/tau):0;
+    let a1;if(locked){a1=(F-c*v1-k*x1)/(M+m);v1+=a1*dt;x1+=v1*dt}
+    else{const fi=ct*(v1-v2)+kt*(x1-x2);a1=(F-c*v1-k*x1-fi)/M;const a2=fi/m;v1+=a1*dt;x1+=v1*dt;v2+=a2*dt;x2+=v2*dt}
+    if(t>=nextS){ts.push(1000*t);zz.push(9.81+a1+0.02*(rnd()+rnd()+rnd()-1.5));nextS=t+1/60+(rnd()-0.5)*0.004}
+    t+=dt;
+  }
+  S.ts=ts;S.zs=zz;S.mode='1';S.state=locked?'locked':'active';setSeg('modeSeg','1');setSeg('stateSeg',S.state);$('f1').value='2.25';
+  $('lbl').value='Simulated example, '+(locked?'damper locked':'damper tuning '+(d>=0?'+':'')+Math.round(d*100)+' %');
+  analyse();$('res').scrollIntoView({block:'start'});
+}
+function route(){const h=location.hash.match(/^#demo=(.+)$/);if(h)demo(decodeURIComponent(h[1]))}
+window.addEventListener('hashchange',route);
+renderLog();route();
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
